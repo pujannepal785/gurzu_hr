@@ -1,0 +1,36 @@
+services:
+
+  mongo:
+    image: mongo:7
+    container_name: unified_mongo
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_USER:-admin}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:-secret}
+      MONGO_INITDB_DATABASE: ${MONGO_DB_NAME:-unified_platform}
+    volumes:
+      - mongo_data:/data/db
+    ports:
+      - "27017:27017"          # remove this line in production
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build: .
+    container_name: unified_api
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      # Override MONGO_URI to use the Docker service name instead of localhost
+      MONGO_URI: mongodb://${MONGO_USER:-admin}:${MONGO_PASSWORD:-secret}@mongo:27017/${MONGO_DB_NAME:-unified_platform}?authSource=admin
+    ports:
+      - "8000:8000"
+    depends_on:
+      mongo:
+        condition: service_healthy
+
+volumes:
+  mongo_data:
